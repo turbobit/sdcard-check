@@ -36,10 +36,18 @@ public sealed unsafe class RawDevice : IBlockDevice
             : 512;
     }
 
+    /// <summary>볼륨으로 열었을 때, 이 볼륨이 물리 디스크에서 시작하는 위치(바이트). 모르면 0.</summary>
+    public long PartitionOffset { get; private set; }
+
     public static RawDevice OpenVolume(string letter, bool write)
     {
         var h = Open(@"\\.\" + letter.TrimEnd('\\'), write);
         var dev = new RawDevice(h);
+        byte* ext = stackalloc byte[64];
+        const uint IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x00560000;
+        if (DeviceIoControl(h, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, null, 0, ext, 64, out uint ret, IntPtr.Zero)
+            && ret >= 32 && *(int*)ext >= 1)
+            dev.PartitionOffset = *(long*)(ext + 16);
         if (write) LockAndDismount(h, letter);
         return dev;
     }

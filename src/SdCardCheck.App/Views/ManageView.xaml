@@ -1,5 +1,58 @@
 ﻿<UserControl x:Class="SdCardCheck.App.Views.ManageView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <TextBlock Text="준비 중" Style="{StaticResource Muted}"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Style="{StaticResource Muted}" Text="대상 카드"/>
+            <TextBlock Style="{StaticResource H}" Text="{Binding SelectedInfo}" TextWrapping="Wrap" Margin="0,2,0,14"/>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H}" Text="파일시스템 오류"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,10"
+                               Text="'꺼내기' 없이 뽑아서 파일이 안 보이거나 '디스크를 검사하라'는 메시지가 뜰 때 사용합니다. 파일은 지우지 않습니다."/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="오류 검사 (읽기 전용)" Command="{Binding CheckFsCommand}"/>
+                        <Button Content="오류 복구 (chkdsk /f)" Style="{StaticResource Primary}" Command="{Binding RepairFsCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H}" Text="포맷 · 파티션 초기화"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,10"
+                               Text="카드의 모든 파일이 지워집니다. 필요한 파일은 먼저 [복구] 탭의 이미지 백업으로 보관하세요."/>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90"/>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="38"/>
+                            <RowDefinition Height="38"/>
+                            <RowDefinition Height="30"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="파일시스템" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding FileSystems}" SelectedItem="{Binding FormatFs}"
+                                  VerticalAlignment="Center" AutomationProperties.Name="파일시스템"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="4,0,0,0"
+                                   Text="exFAT: 64GB 이상 권장 · FAT32: 블랙박스·구형 기기용(32GB 초과도 가능) · NTFS: PC 전용"/>
+                        <TextBlock Grid.Row="1" Text="볼륨 이름" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding VolumeLabel, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="32" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="볼륨 이름"/>
+                        <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="4,0,0,0"
+                                   Text="최대 11자. FAT32는 영문 대문자·숫자만 됩니다."/>
+                        <CheckBox Grid.Row="2" Grid.Column="1" Content="빠른 포맷" IsChecked="{Binding QuickFormat}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="포맷…" Style="{StaticResource DangerBtn}" Command="{Binding FormatCommand}"/>
+                        <Button Content="파티션 초기화 후 다시 만들기…" Style="{StaticResource DangerBtn}" Command="{Binding RecreateCommand}"
+                                ToolTip="용량이 줄어 보이거나 파티션이 여러 개로 나뉜 카드를 처음 상태로 되돌립니다."/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

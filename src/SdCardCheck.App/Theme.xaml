@@ -11,10 +11,6 @@
     <SolidColorBrush x:Key="Danger" Color="#C62828"/>
     <SolidColorBrush x:Key="DangerDark" Color="#9B1C1C"/>
 
-    <Style TargetType="{x:Type TextBlock}">
-        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-    </Style>
-
     <Style x:Key="Muted" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource MutedInk}"/>
         <Setter Property="FontSize" Value="12"/>

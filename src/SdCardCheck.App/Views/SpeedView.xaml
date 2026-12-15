@@ -13,7 +13,7 @@
                    Text="빈 공간에 임시 파일을 만들어 측정하고 끝나면 지웁니다. 카드에 있는 기존 파일은 건드리지 않습니다. 등급은 측정값으로 환산한 추정치입니다."/>
         <DataGrid ItemsSource="{Binding Drives}" AutomationProperties.Name="속도 측정 결과">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="드라이브" Binding="{Binding Title}" Width="130" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="드라이브" Binding="{Binding Title}" Width="150" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="상태" Binding="{Binding Status}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTemplateColumn Header="진행" Width="90">
                     <DataGridTemplateColumn.CellTemplate>
@@ -23,11 +23,11 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="순차 쓰기 MB/s" Binding="{Binding SeqWrite, StringFormat=0.0}" Width="96" ElementStyle="{StaticResource Num}"/>
-                <DataGridTextColumn Header="쓰기 최저" Binding="{Binding SeqWriteMin, StringFormat=0.0}" Width="72" ElementStyle="{StaticResource Num}"/>
-                <DataGridTextColumn Header="순차 읽기 MB/s" Binding="{Binding SeqRead, StringFormat=0.0}" Width="96" ElementStyle="{StaticResource Num}"/>
-                <DataGridTextColumn Header="랜덤 쓰기 IOPS" Binding="{Binding RandWrite, StringFormat=0}" Width="100" ElementStyle="{StaticResource Num}"/>
-                <DataGridTextColumn Header="랜덤 읽기 IOPS" Binding="{Binding RandRead, StringFormat=0}" Width="100" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="쓰기 MB/s" Binding="{Binding SeqWrite, StringFormat=0.0}" Width="84" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="쓰기 최저" Binding="{Binding SeqWriteMin, StringFormat=0.0}" Width="78" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="읽기 MB/s" Binding="{Binding SeqRead, StringFormat=0.0}" Width="84" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="랜덤쓰기 IOPS" Binding="{Binding RandWrite, StringFormat=0}" Width="112" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="랜덤읽기 IOPS" Binding="{Binding RandRead, StringFormat=0}" Width="112" ElementStyle="{StaticResource Num}"/>
                 <DataGridTextColumn Header="등급" Binding="{Binding Classes}" Width="130" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTemplateColumn Header="" Width="70">
                     <DataGridTemplateColumn.CellTemplate>

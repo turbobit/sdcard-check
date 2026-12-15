@@ -79,13 +79,17 @@ public sealed partial class MainViewModel : ObservableObject
             var vm = Drives.FirstOrDefault(v => v.Letter == c.Letter);
             if (vm is null)
             {
-                Drives.Add(new DriveItemViewModel(c));
+                vm = new DriveItemViewModel(c);
+                Drives.Add(vm);
+                UpdateHealth(vm);
                 Log($"{c.DisplayName} 연결됨");
             }
             else if (!vm.IsBusy && vm.Drive != c)
             {
-                if (vm.Drive.CardId != c.CardId) ClearResults(vm);
+                bool otherCard = vm.Drive.CardId != c.CardId;
+                if (otherCard) ClearResults(vm);
                 vm.Drive = c;
+                if (otherCard) { UpdateHealth(vm); if (ReferenceEquals(vm, Selected)) OnSelectedChanged(); }
             }
         }
         if (Selected is null || !Drives.Contains(Selected)) Selected = Drives.FirstOrDefault();

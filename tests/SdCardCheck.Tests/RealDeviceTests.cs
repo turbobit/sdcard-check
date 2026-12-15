@@ -21,4 +21,33 @@ public class RealDeviceTests(ITestOutputHelper output)
                          $"randW {r.RandWriteIops:0} randR {r.RandReadIops:0} IOPS → {SpeedClass.Summary(r)}");
         Assert.False(File.Exists(Path.Combine(Drive + "\\", BenchmarkRunner.TempFileName)));
     }
+
+    [Fact]
+    public async Task 실제_카드_용량검증_64MB()
+    {
+        if (Drive is null) return;
+        var r = await SdCardCheck.Core.Health.CapacityVerifier.RunAsync(Drive + "\\", 64 << 20, false, null, CancellationToken.None);
+        output.WriteLine($"REAL verify written {r.BytesWritten} verified {r.BytesVerified} mismatch {r.MismatchBytes} W {r.WriteMBps:0.0} R {r.ReadMBps:0.0} err {r.WriteError}");
+        Assert.True(r.Ok);
+        Assert.Empty(Directory.GetFiles(Drive + "\\", "sdcheck_*.h2w"));
+    }
+
+    [Fact]
+    public void 실제_카드_원시_읽기()
+    {
+        if (Drive is null) return;
+        try
+        {
+            using var dev = SdCardCheck.Core.IO.RawDevice.OpenVolume(Drive, write: false);
+            var buf = new byte[4096];
+            int n = dev.Read(0, buf);
+            var odd = new byte[100];
+            int m = dev.Read(3, odd);
+            output.WriteLine($"REAL raw length {dev.Length} sector {dev.SectorSize} read {n} sig {buf[510]:X2}{buf[511]:X2} oem {System.Text.Encoding.ASCII.GetString(buf, 3, 8)} unaligned {m} {System.Text.Encoding.ASCII.GetString(odd, 0, 8)}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            output.WriteLine("REAL raw 접근 거부(관리자 필요): " + ex.Message);
+        }
+    }
 }

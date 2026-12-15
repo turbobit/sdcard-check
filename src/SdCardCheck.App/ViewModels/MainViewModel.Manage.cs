@@ -4,5 +4,8 @@ public sealed partial class MainViewModel
 {
     private void InitManage() { }
 
-    private void OnSelectedChanged() { }
+    private void OnSelectedChanged()
+    {
+        LoadHistoryRows();
+    }
 }

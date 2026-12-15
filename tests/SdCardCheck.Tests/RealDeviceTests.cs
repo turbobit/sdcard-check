@@ -50,4 +50,21 @@ public class RealDeviceTests(ITestOutputHelper output)
             output.WriteLine("REAL raw 접근 거부(관리자 필요): " + ex.Message);
         }
     }
+
+    [Fact]
+    public void 실제_카드_읽기전용_복구_점검()
+    {
+        if (Drive is null) return;
+        using var dev = SdCardCheck.Core.IO.RawDevice.OpenVolume(Drive, write: false);
+        var boot = SdCardCheck.Core.Recovery.BootSectorRepair.Inspect(dev, 0);
+        output.WriteLine($"REAL boot {boot.State} {boot.FileSystem} partOffset {dev.PartitionOffset}");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var deleted = boot.FileSystem == "exFAT"
+            ? SdCardCheck.Core.Recovery.ExFatDeletedScanner.Scan(dev, 0, CancellationToken.None)
+            : SdCardCheck.Core.Recovery.FatDeletedScanner.Scan(dev, 0, CancellationToken.None);
+        output.WriteLine($"REAL deleted {deleted.Count} ({deleted.Count(d => d.LikelyRecoverable)} recoverable) in {sw.ElapsedMilliseconds} ms");
+        foreach (var d in deleted.Take(5))
+            output.WriteLine($"REAL   size {d.Size} ok {d.LikelyRecoverable} ext {Path.GetExtension(d.Name)} time {d.Modified}");
+        Assert.Equal(SdCardCheck.Core.Recovery.BootState.정상, boot.State);
+    }
 }

@@ -116,6 +116,12 @@ public sealed partial class MainViewModel : ObservableObject
         if (d is null || d.CheckAccess()) a(); else d.Invoke(a);
     }
 
+    private static T Ui<T>(Func<T> f)
+    {
+        var d = Application.Current?.Dispatcher;
+        return d is null || d.CheckAccess() ? f() : d.Invoke(f);
+    }
+
     private IReadOnlyList<DriveItemViewModel> CheckedDrives() => Drives.Where(d => d.IsChecked && !d.IsBusy).ToList();
 
     /// <summary>

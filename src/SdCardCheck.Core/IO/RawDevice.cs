@@ -100,6 +100,9 @@ public sealed unsafe class RawDevice : IBlockDevice
         Ioctl(h, FSCTL_DISMOUNT_VOLUME);
     }
 
+    /// <summary>파티션 테이블을 바꾼 뒤 Windows가 다시 읽게 한다.</summary>
+    public void UpdateProperties() => Ioctl(_handle, IOCTL_DISK_UPDATE_PROPERTIES);
+
     public int Read(long offset, Span<byte> buffer)
     {
         if (offset < 0 || offset >= Length || buffer.Length == 0) return 0;

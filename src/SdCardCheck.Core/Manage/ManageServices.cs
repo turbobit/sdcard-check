@@ -47,12 +47,19 @@ public static class FormatService
         if (!FileSystems.Contains(fs, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("지원하지 않는 파일시스템: " + fs);
 
-        if (NeedsCustomFat32(fs, d.TotalBytes))
+        await FormatVolumeAsync(d.Letter, d.TotalBytes, fs, label, quick, log, ct);
+    }
+
+    /// <summary>안전 검사를 마친 볼륨을 포맷한다. 호출하는 쪽이 대상을 확인할 책임이 있다.</summary>
+    internal static async Task FormatVolumeAsync(string letter, long volumeBytes, string fs, string label, bool quick,
+        IProgress<string>? log, CancellationToken ct)
+    {
+        if (NeedsCustomFat32(fs, volumeBytes))
         {
-            log?.Report($"{d.Letter} 32GB 초과 FAT32: 자체 포맷터로 포맷합니다.");
+            log?.Report($"{letter} 32GB 초과 FAT32: 자체 포맷터로 포맷합니다.");
             await Task.Run(() =>
             {
-                using var dev = RawDevice.OpenVolume(d.Letter, write: true);
+                using var dev = RawDevice.OpenVolume(letter, write: true);
                 Fat32Formatter.Format(dev, 0, dev.Length, label, dev.PartitionOffset / 512);
             }, ct);
             log?.Report("포맷 완료.");
@@ -61,7 +68,7 @@ public static class FormatService
 
         // 이름을 주지 않으면 format이 이름을 물어본다: 빈 줄로 답한다
         int code = await ProcessRunner.RunAsync(ProcessRunner.System32("format.com"),
-            BuildFormatArgs(d.Letter, fs, label, quick), "\r\n\r\n", log, ct);
+            BuildFormatArgs(letter, fs, label, quick), "\r\n\r\n", log, ct);
         if (code != 0) throw new IOException($"포맷 실패(종료 코드 {code}). 위 기록을 확인하세요.");
     }
 }
@@ -92,9 +99,12 @@ public static partial class DiskpartScript
     [GeneratedRegex("^[A-Za-z]:?$")]
     private static partial Regex LetterPattern();
 
+    [GeneratedRegex("^[0-9A-Fa-f]{2}$")]
+    private static partial Regex MbrTypePattern();
+
     /// <summary>디스크를 비우고 단일 파티션을 다시 만드는 diskpart 스크립트.</summary>
     /// <param name="fs">null이면 파티션만 만들고 포맷은 하지 않는다.</param>
-    public static string BuildRecreate(int diskNumber, string? fs, string label, string letter)
+    public static string BuildRecreate(int diskNumber, string? fs, string label, string letter, string? mbrType = null)
     {
         if (diskNumber <= 0)
             throw new ArgumentOutOfRangeException(nameof(diskNumber), "0번 이하 디스크는 대상이 될 수 없습니다.");
@@ -107,6 +117,11 @@ public static partial class DiskpartScript
         sb.Append("clean\r\n");
         sb.Append("convert mbr noerr\r\n");
         sb.Append("create partition primary\r\n");
+        if (mbrType is not null)
+        {
+            if (!MbrTypePattern().IsMatch(mbrType)) throw new ArgumentException("파티션 종류가 올바르지 않습니다.");
+            sb.Append($"set id={mbrType.ToLowerInvariant()} override noerr\r\n");
+        }
         if (fs is not null)
         {
             string l = FormatService.SanitizeLabel(label, fs);
@@ -125,8 +140,13 @@ public static class PartitionService
         CancellationToken ct)
     {
         SafetyGuard.EnsureWritable(d);
-        bool customFat32 = FormatService.NeedsCustomFat32(fs, d.TotalBytes);
-        string script = DiskpartScript.BuildRecreate(d.DiskNumber, customFat32 ? null : fs, label, d.Letter);
+        if (!FormatService.FileSystems.Contains(fs, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("지원하지 않는 파일시스템: " + fs);
+
+        // diskpart는 파티션만 만들고, 포맷은 따로 한다: 볼륨 이름을 스크립트에 넣지 않아도 되고(한글 이름 보존),
+        // 카드 전체 크기를 보고 FAT32 포맷 방식을 고를 수 있다(용량이 줄어 보이던 카드도 올바르게 처리).
+        bool fat32 = fs.Equals("FAT32", StringComparison.OrdinalIgnoreCase);
+        string script = DiskpartScript.BuildRecreate(d.DiskNumber, null, "", d.Letter, fat32 ? "0c" : null);
         string file = Path.Combine(Path.GetTempPath(), $"sdcheck_diskpart_{Guid.NewGuid():N}.txt");
         await File.WriteAllTextAsync(file, script, Encoding.ASCII, ct);
         try
@@ -140,15 +160,19 @@ public static class PartitionService
             DirectFile.TryDelete(file);
         }
 
-        if (customFat32)
+        // 새 볼륨이 같은 드라이브 문자로, 같은 물리 디스크 위에 올라올 때까지 기다린다
+        long volumeBytes = 0;
+        for (int i = 0; i < 30; i++)
         {
-            await Task.Delay(1500, ct); // 새 볼륨이 올라올 시간
-            await Task.Run(() =>
-            {
-                using var dev = RawDevice.OpenVolume(d.Letter, write: true);
-                Fat32Formatter.Format(dev, 0, dev.Length, label, dev.PartitionOffset / 512);
-            }, ct);
-            log?.Report("FAT32 포맷 완료.");
+            await Task.Delay(500, ct);
+            if (DriveEnumerator.GetDiskNumber(d.Letter) != d.DiskNumber) continue;
+            volumeBytes = DriveEnumerator.GetDiskBytes(d.Letter);
+            if (volumeBytes > 0) break;
         }
+        if (volumeBytes <= 0)
+            throw new IOException(
+                $"파티션은 다시 만들었지만 새 볼륨({d.Letter})을 찾지 못했습니다. 카드를 뽑았다 꽂은 뒤 [포맷]을 실행하세요.");
+
+        await FormatService.FormatVolumeAsync(d.Letter, volumeBytes, fs, label, quick: true, log, ct);
     }
 }

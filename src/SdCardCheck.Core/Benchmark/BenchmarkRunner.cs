@@ -10,10 +10,10 @@ public static class BenchmarkRunner
     private const long MinTestBytes = 16L << 20;
 
     /// <summary>빈 공간에 맞춰 테스트 크기를 정한다(빈 공간의 90% 이하, 블록 배수).</summary>
-    public static long FitTestSize(long freeBytes, long requested, int blockBytes)
+    public static long FitTestSize(long freeBytes, long requested, int blockBytes, long maxFileBytes = long.MaxValue)
     {
         long limit = freeBytes / 10 * 9;
-        long size = Math.Min(requested, limit);
+        long size = Math.Min(Math.Min(requested, limit), maxFileBytes);
         size -= size % blockBytes;
         if (size < MinTestBytes)
             throw new IOException($"공간 부족: 속도 측정에는 빈 공간이 최소 {Format(MinTestBytes * 10 / 9)} 필요합니다.");
@@ -31,8 +31,11 @@ public static class BenchmarkRunner
     {
         string path = Path.Combine(root, TempFileName);
         DirectFile.TryDelete(path);
-        long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!).AvailableFreeSpace;
-        long size = FitTestSize(free, o.TestFileBytes, o.SeqBlockBytes);
+        var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!);
+        long free = drive.AvailableFreeSpace;
+        // FAT32는 파일 하나가 4GB-1바이트를, FAT16은 2GB-1바이트를 넘을 수 없다
+        long maxFile = drive.DriveFormat switch { "FAT32" => uint.MaxValue, "FAT" => int.MaxValue, _ => long.MaxValue };
+        long size = FitTestSize(free, o.TestFileBytes, o.SeqBlockBytes, maxFile);
 
         try
         {

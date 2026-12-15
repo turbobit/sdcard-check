@@ -98,7 +98,17 @@ public static class CapacityVerifier
             for (int fi = 0; verified < written; fi++)
             {
                 long thisFile = Math.Min(fileBytes, written - verified);
-                using var h = DirectFile.OpenRead(FileName(root, fi));
+                Microsoft.Win32.SafeHandles.SafeFileHandle h;
+                try { h = DirectFile.OpenRead(FileName(root, fi)); }
+                catch (IOException) when (Directory.Exists(root))
+                {
+                    // 카드는 있는데 방금 쓴 파일이 없다: 파일시스템이 덮어쓰였다(가짜 용량 카드의 전형). 전부 불일치로 센다.
+                    mismatch += thisFile;
+                    if (firstError < 0) firstError = verified;
+                    verified += thisFile;
+                    continue;
+                }
+                using var _ = h;
                 for (long off = 0; off < thisFile; off += Block)
                 {
                     ct.ThrowIfCancellationRequested();

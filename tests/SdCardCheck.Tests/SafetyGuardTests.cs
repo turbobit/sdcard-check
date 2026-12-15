@@ -11,7 +11,8 @@ public class SafetyGuardTests
     [Fact]
     public void 이동식_드라이브는_통과()
     {
-        SafetyGuard.EnsureWritable(Drive());
+        var d = Drive();
+        SafetyGuard.EnsureWritable(d, lookup: _ => d);
     }
 
     [Fact]
@@ -53,7 +54,7 @@ public class SafetyGuardTests
     [Fact]
     public void 출력폴더가_다른_드라이브면_통과()
     {
-        SafetyGuard.EnsureOutputNotOnSource(@"C:\recovered", Drive("X:"));
+        SafetyGuard.EnsureOutputNotOnSource(@"C:\recovered", Drive("X:"), _ => 0);
     }
 
     [Fact]

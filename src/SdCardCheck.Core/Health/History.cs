@@ -11,7 +11,7 @@ public enum HistoryKind { Speed, Verify, Scan }
 /// <param name="ErrorBlocks">읽기 스캔에서 읽지 못한 블록 수.</param>
 public record HistoryEntry(DateTime Time, string CardId, string Label, HistoryKind Kind,
     double SeqWriteMBps, double SeqReadMBps, double RandWriteIops, double RandReadIops,
-    long ErrorBytes, int ErrorBlocks, string Note)
+    long ErrorBytes, int ErrorBlocks, string Note, long CheckedBytes = 0)
 {
     [JsonIgnore]
     public string KindName => Kind switch
@@ -84,7 +84,14 @@ public static class HealthGrader
         if (entries.Count == 0) return new(HealthGrade.정보없음, "측정 이력이 없습니다.");
         var ordered = entries.OrderBy(e => e.Time).ToList();
 
-        var verify = ordered.LastOrDefault(e => e.Kind == HistoryKind.Verify);
+        // 실패한 검증은 그 뒤에 같거나 더 넓은 범위를 오류 없이 통과해야만 지워진다.
+        // (전체 검증에서 걸린 가짜 용량 카드가 1GB짜리 빠른 점검 통과로 '양호'가 되면 안 된다.)
+        var verifies = ordered.Where(e => e.Kind == HistoryKind.Verify).ToList();
+        var failed = verifies.LastOrDefault(e => e.ErrorBytes > 0);
+        var verify = failed is not null && !verifies.Any(e =>
+            e.Time > failed.Time && e.ErrorBytes == 0 && e.CheckedBytes > 0 && e.CheckedBytes >= failed.CheckedBytes)
+            ? failed
+            : verifies.LastOrDefault();
         if (verify is { ErrorBytes: > 0 })
             return new(HealthGrade.교체, $"용량 검증에서 {Drives.Format.Bytes(verify.ErrorBytes)}가 어긋났습니다(가짜 용량 또는 불량 영역).");
 
@@ -104,6 +111,9 @@ public static class HealthGrader
 
         if (verify is null && scan is null)
             return new(HealthGrade.양호, "속도 저하 없음. 오류 검사(용량 검증·읽기 스캔)는 아직 하지 않았습니다.");
-        return new(HealthGrade.양호, "오류 검사에서 문제가 없고 속도 저하도 없습니다.");
+        string range = verify is { CheckedBytes: > 0 }
+            ? $" 용량 검증은 {Drives.Format.Bytes(verify.CheckedBytes)} 범위만 확인했습니다(가짜 용량 여부는 '빈 공간 전체' 검증으로 확인)."
+            : "";
+        return new(HealthGrade.양호, "오류 검사에서 문제가 없고 속도 저하도 없습니다." + range);
     }
 }

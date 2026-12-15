@@ -35,7 +35,7 @@ public static class PartitionFinder
                 if (buf[off + 510] != 0x55 || buf[off + 511] != 0xAA) continue;
                 var id = BootSectors.Identify(buf.AsSpan(off, Sector));
                 if (id is null) continue;
-                long start = pos + off;
+                long start = MainStart(buf.AsSpan(off, Sector), id.Value.FileSystem, pos + off);
                 long size = id.Value.SizeBytes;
                 if (size < Chunk || start + size > dev.Length) continue; // 예전 포맷의 잔해
                 found.Add(new FoundPartition(start, size, id.Value.FileSystem));
@@ -46,6 +46,22 @@ public static class PartitionFinder
             progress?.Report(new OpProgress("파티션 찾는 중", Math.Min(1.0, (double)pos / limit), 0));
         }
         return found;
+    }
+
+    /// <summary>
+    /// 찾은 부트섹터가 백업 사본(FAT32는 6섹터 뒤, exFAT는 12섹터 뒤)이면 파티션의 실제 시작 위치를 돌려준다.
+    /// 주 부트섹터가 깨진 카드에서 백업 위치를 파티션 시작으로 잘못 등록하지 않기 위한 것이다.
+    /// 부트섹터에 적힌 '파티션 시작 섹터'가 정확히 그만큼 앞을 가리킬 때만 백업으로 본다.
+    /// </summary>
+    private static long MainStart(ReadOnlySpan<byte> boot, string fs, long hitOffset)
+    {
+        var (recorded, backupAt) = fs switch
+        {
+            "FAT32" => ((long)BinaryPrimitives.ReadUInt32LittleEndian(boot[28..]), 6L),
+            "exFAT" => ((long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(boot[64..]), long.MaxValue / Sector), 12L),
+            _ => (0L, 0L)
+        };
+        return backupAt > 0 && recorded > 0 && hitOffset / Sector - recorded == backupAt ? recorded * Sector : hitOffset;
     }
 }
 
@@ -84,6 +100,13 @@ public static class MbrWriter
         mbr[510] = 0x55; mbr[511] = 0xAA;
         return mbr;
     }
+
+    /// <summary>
+    /// 찾은 파티션으로 파티션 표를 새로 써도 되는지. 표가 비어 있을 때만 허용한다:
+    /// 표에 항목이 있으면 이 프로그램이 알아보지 못하는 파티션(ext4 등)이나 GPT일 수 있고, 덮어쓰면 그 정보를 잃는다.
+    /// </summary>
+    public static bool SafeToRewrite(IReadOnlyList<FoundPartition> currentTable, IReadOnlyList<FoundPartition> found) =>
+        currentTable.Count == 0 && found.Count is >= 1 and <= 4 && found.All(p => p.OffsetBytes >= Sector);
 
     /// <summary>현재 MBR의 파티션 목록. 서명이 없거나 비어 있으면 빈 목록.</summary>
     public static IReadOnlyList<FoundPartition> Read(IBlockDevice dev)

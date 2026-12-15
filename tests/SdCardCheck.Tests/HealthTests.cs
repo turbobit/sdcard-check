@@ -226,7 +226,7 @@ public class HistoryTests : IDisposable
     [Fact]
     public void 예전_검증은_오류였어도_최근_검증이_깨끗하면_교체_아님()
     {
-        var bad = new HistoryEntry(new DateTime(2026, 12, 1), "A", "", HistoryKind.Verify, 0, 0, 0, 0, 512, 0, "");
+        var bad = new HistoryEntry(new DateTime(2026, 12, 1), "A", "", HistoryKind.Verify, 0, 0, 0, 0, 512, 0, "", 1L << 30);
         var good = bad with { Time = new DateTime(2026, 12, 3), ErrorBytes = 0 };
         Assert.Equal(HealthGrade.양호, HealthGrader.Grade([bad, good]).Grade);
     }

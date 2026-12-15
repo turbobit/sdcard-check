@@ -43,6 +43,27 @@ public static unsafe class DriveEnumerator
         return new CardDrive(letter, "", "RAW", diskBytes, 0, true, model, bus, disk, 0);
     }
 
+    /// <summary>드라이브 문자에 지금 꽂혀 있는 이동식 카드. 없거나 이동식이 아니면 null.</summary>
+    public static CardDrive? Find(string letter)
+    {
+        try
+        {
+            var di = new DriveInfo(letter.TrimEnd('\\'));
+            return di.DriveType == DriveType.Removable ? Describe(di) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>드라이브가 올라가 있는 물리 장치의 전체 크기. 알 수 없으면 0.</summary>
+    public static long GetDiskBytes(string letter)
+    {
+        try { return QueryDevice(letter).diskBytes; }
+        catch { return 0; }
+    }
+
     public static int GetDiskNumber(string letter)
     {
         try { return QueryDevice(letter).disk; }

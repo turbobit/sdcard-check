@@ -96,7 +96,7 @@ public sealed partial class MainViewModel
             // 쓰기 오류로 중단됐는데 불일치가 0이어도 카드 문제로 기록한다
             long errorBytes = r.MismatchBytes > 0 ? r.MismatchBytes : (r.WriteError is null ? 0 : 1);
             Ui(() => AddHistory(t, new HistoryEntry(DateTime.Now, t.Drive.CardId, t.Drive.Label, HistoryKind.Verify,
-                r.WriteMBps, r.ReadMBps, 0, 0, errorBytes, 0, note)));
+                r.WriteMBps, r.ReadMBps, 0, 0, errorBytes, 0, note, r.BytesVerified)));
             return note;
         });
     }

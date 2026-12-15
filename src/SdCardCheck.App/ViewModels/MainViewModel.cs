@@ -37,8 +37,11 @@ public sealed partial class MainViewModel : ObservableObject
             bool all = Drives.All(d => d.IsChecked);
             foreach (var d in Drives) d.IsChecked = !all;
         });
-        CancelAllCommand = new RelayCommand(() => { foreach (var d in Drives) d.Cts?.Cancel(); },
-            () => Drives.Any(d => d.IsBusy));
+        CancelAllCommand = new RelayCommand(() =>
+        {
+            foreach (var d in Drives) d.Cts?.Cancel();
+            _recoveryCts?.Cancel();
+        }, () => AnyBusy);
         InitSpeed();
         InitHealth();
         InitManage();
@@ -62,13 +65,32 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>카드를 꽂거나 뽑으면 목록에 반영한다. 작업 중인 항목의 정보는 덮어쓰지 않는다.</summary>
-    public void RefreshDrives()
+    public async void RefreshDrives()
     {
         if (Demo) { LoadDemo(); return; }
-        IReadOnlyList<CardDrive> current;
-        try { current = DriveEnumerator.GetCardDrives(); }
-        catch (Exception ex) { Log("드라이브 조회 실패: " + ex.Message); return; }
+        // 장치 조회는 상태가 나쁜 카드에서 오래 걸릴 수 있어 화면 스레드 밖에서 한다
+        if (_refreshing) { _refreshAgain = true; return; }
+        _refreshing = true;
+        try
+        {
+            do
+            {
+                _refreshAgain = false;
+                var current = await Task.Run(DriveEnumerator.GetCardDrives);
+                ApplyDrives(current);
+            } while (_refreshAgain);
+        }
+        catch (Exception ex) { Log("드라이브 조회 실패: " + ex.Message); }
+        finally { _refreshing = false; }
+    }
 
+    private bool _refreshing, _refreshAgain;
+
+    /// <summary>진행 중인 작업이 하나라도 있는지(카드별 작업 + 복구 작업).</summary>
+    public bool AnyBusy => Drives.Any(d => d.IsBusy) || RecoveryBusy;
+
+    private void ApplyDrives(IReadOnlyList<CardDrive> current)
+    {
         foreach (var gone in Drives.Where(v => current.All(c => c.Letter != v.Letter)).ToList())
         {
             if (gone.IsBusy) continue; // 작업이 오류로 끝난 뒤 다음 갱신 때 제거된다

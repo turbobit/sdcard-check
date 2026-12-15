@@ -142,7 +142,7 @@ public sealed partial class MainViewModel
     private async Task RunRecoveryAsync(string name, Func<IProgress<OpProgress>, CancellationToken, Task<string>> work,
         bool forceCard = false)
     {
-        if (RecoveryBusy) return;
+        if (RecoveryBusy || BlockInDemo()) return;
         var card = UseImage && !forceCard ? null : Selected;
         RecoveryBusy = true;
         if (card is not null) { card.IsBusy = true; card.Status = name; }

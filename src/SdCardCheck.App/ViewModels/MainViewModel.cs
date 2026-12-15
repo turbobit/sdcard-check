@@ -48,7 +48,7 @@ public sealed partial class MainViewModel : ObservableObject
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += (_, _) => RefreshDrives();
         _timer.Start();
-        Log(IsAdmin ? "준비됨." : "관리자 권한 없이 실행 중: 포맷·복구·읽기 스캔은 사용할 수 없습니다.");
+        if (!Demo) Log(IsAdmin ? "준비됨." : "관리자 권한 없이 실행 중: 포맷·복구·읽기 스캔은 사용할 수 없습니다.");
     }
 
     public static bool IsAdmin
@@ -64,6 +64,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>카드를 꽂거나 뽑으면 목록에 반영한다. 작업 중인 항목의 정보는 덮어쓰지 않는다.</summary>
     public void RefreshDrives()
     {
+        if (Demo) { LoadDemo(); return; }
         IReadOnlyList<CardDrive> current;
         try { current = DriveEnumerator.GetCardDrives(); }
         catch (Exception ex) { Log("드라이브 조회 실패: " + ex.Message); return; }
@@ -131,6 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task RunOnDrivesAsync(string opName, IReadOnlyList<DriveItemViewModel> targets,
         Func<DriveItemViewModel, IProgress<OpProgress>, CancellationToken, Task<string>> work)
     {
+        if (BlockInDemo()) return;
         targets = targets.Where(t => !t.IsBusy).ToList();
         if (targets.Count == 0)
         {

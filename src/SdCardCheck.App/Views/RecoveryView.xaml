@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="SdCardCheck.App.Views.RecoveryView"
+<UserControl x:Class="SdCardCheck.App.Views.RecoveryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel>
@@ -85,7 +85,7 @@
                 <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="폴더" Binding="{Binding Folder}" Width="170" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="크기" Binding="{Binding SizeText}" Width="80" IsReadOnly="True" ElementStyle="{StaticResource Num}"/>
-                <DataGridTextColumn Header="수정한 날" Binding="{Binding Modified}" Width="120" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="수정한 날" Binding="{Binding Modified}" Width="140" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="복구 가능성" Binding="{Binding Chance}" Width="170" IsReadOnly="True" ElementStyle="{StaticResource Cell}"/>
             </DataGrid.Columns>
         </DataGrid>

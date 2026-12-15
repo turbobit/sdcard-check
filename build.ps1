@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-  SD카드 점검 도구 빌드 스크립트: 테스트 → 게시(self-contained) → NSIS 설치 파일.
+  Builds SdCardCheck: tests -> self-contained publish -> portable zip -> NSIS installer.
+  (Messages are in English on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.)
 .EXAMPLE
-  .\build.ps1                 # 전체
-  .\build.ps1 -SkipTests      # 테스트 생략
-  .\build.ps1 -NoInstaller    # 설치 파일 생략
+  .\build.ps1                 # everything: dist\SdCardCheck-Setup-<ver>.exe + dist\SdCardCheck-Portable-<ver>.zip
+  .\build.ps1 -SkipTests      # skip unit tests
+  .\build.ps1 -NoInstaller    # publish + portable zip only (no NSIS needed)
 #>
 param(
     [switch]$SkipTests,
@@ -26,40 +27,56 @@ function Find-Tool([string]$name, [string[]]$candidates) {
 $dotnet = Find-Tool 'dotnet' @(
     "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe",
     "$env:ProgramFiles\dotnet\dotnet.exe")
-if (-not $dotnet) { throw '.NET SDK를 찾을 수 없습니다. https://dot.net 에서 .NET 10 SDK를 설치하세요.' }
+if (-not $dotnet) { throw '.NET SDK not found. Install the .NET 10 SDK from https://dot.net' }
 
-[xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
-$version = $props.Project.PropertyGroup.Version
+[xml]$props = Get-Content (Join-Path $root 'Directory.Build.props') -Encoding UTF8
+$version = "$($props.Project.PropertyGroup.Version)".Trim()
 Write-Host "== SdCardCheck $version ($Configuration) ==" -ForegroundColor Cyan
 
 if (-not $SkipTests) {
-    Write-Host '-- 테스트' -ForegroundColor Cyan
+    Write-Host '-- test' -ForegroundColor Cyan
     & $dotnet test (Join-Path $root 'SdCardCheck.sln') -c $Configuration --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw '테스트 실패' }
+    if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 }
 
-Write-Host '-- 게시' -ForegroundColor Cyan
+Write-Host '-- publish (self-contained, single file, win-x64)' -ForegroundColor Cyan
 $publish = Join-Path $root 'publish'
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 & $dotnet publish (Join-Path $root 'src\SdCardCheck.App\SdCardCheck.App.csproj') `
     -c $Configuration -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:DebugType=none -o $publish --nologo -v q
-if ($LASTEXITCODE -ne 0) { throw '게시 실패' }
-Write-Host "   $publish\SdCardCheck.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+$exe = Join-Path $publish 'SdCardCheck.exe'
+if (-not (Test-Path $exe)) { throw "Publish did not produce $exe" }
+Write-Host ("   {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
+
+$dist = Join-Path $root 'dist'
+New-Item -ItemType Directory -Force $dist | Out-Null
+
+Write-Host '-- portable zip' -ForegroundColor Cyan
+# portable.txt next to the exe switches the app to portable mode (data kept in .\data).
+$stage = Join-Path $root 'obj\portable\SdCardCheck'
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Force $stage | Out-Null
+Copy-Item (Join-Path $publish '*') $stage -Recurse
+Copy-Item (Join-Path $root 'installer\portable.txt') $stage
+$zip = Join-Path $dist "SdCardCheck-Portable-$version.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
+Write-Host ("   {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 
 if (-not $NoInstaller) {
-    Write-Host '-- 설치 파일(NSIS)' -ForegroundColor Cyan
-    $nsi = Join-Path $root 'installer\SdCardCheck.nsi'
-    if (-not (Test-Path $nsi)) { throw "설치 스크립트가 없습니다: $nsi" }
+    Write-Host '-- installer (NSIS)' -ForegroundColor Cyan
     $makensis = Find-Tool 'makensis' @(
         "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
         "$env:ProgramFiles\NSIS\makensis.exe")
-    if (-not $makensis) { throw 'NSIS(makensis.exe)를 찾을 수 없습니다. https://nsis.sourceforge.io' }
-    $dist = Join-Path $root 'dist'
-    New-Item -ItemType Directory -Force $dist | Out-Null
-    & $makensis /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DPUBLISH_DIR=$publish" "/DOUT_DIR=$dist" $nsi
-    if ($LASTEXITCODE -ne 0) { throw 'NSIS 빌드 실패' }
-    Write-Host "   $dist\SdCardCheck-Setup-$version.exe"
+    if (-not $makensis) { throw 'NSIS (makensis.exe) not found. Install it from https://nsis.sourceforge.io or pass -NoInstaller.' }
+    $icon = Join-Path $root 'assets\app.ico'
+    & $makensis /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DPUBLISH_DIR=$publish" "/DOUT_DIR=$dist" "/DICON=$icon" `
+        (Join-Path $root 'installer\SdCardCheck.nsi')
+    if ($LASTEXITCODE -ne 0) { throw 'NSIS build failed.' }
+    $setup = Join-Path $dist "SdCardCheck-Setup-$version.exe"
+    Write-Host ("   {0} ({1:N1} MB)" -f $setup, ((Get-Item $setup).Length / 1MB))
 }
-Write-Host '완료' -ForegroundColor Green
+Write-Host 'Done.' -ForegroundColor Green

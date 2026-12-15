@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 
 namespace SdCardCheck.App;
@@ -9,6 +9,7 @@ public partial class App : Application
     {
         // 예기치 못한 오류로 프로그램이 통째로 죽지 않게 한다(검사 중인 다른 카드 보호).
         DispatcherUnhandledException += OnUnhandled;
+        ViewModels.MainViewModel.Demo = e.Args.Contains("--demo", StringComparer.OrdinalIgnoreCase);
         base.OnStartup(e);
     }
 

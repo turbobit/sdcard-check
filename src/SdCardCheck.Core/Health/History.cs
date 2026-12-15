@@ -86,7 +86,7 @@ public static class HealthGrader
 
         var verify = ordered.LastOrDefault(e => e.Kind == HistoryKind.Verify);
         if (verify is { ErrorBytes: > 0 })
-            return new(HealthGrade.교체, $"용량 검증에서 {verify.ErrorBytes:N0}바이트가 어긋났습니다(가짜 용량 또는 불량 영역).");
+            return new(HealthGrade.교체, $"용량 검증에서 {Drives.Format.Bytes(verify.ErrorBytes)}가 어긋났습니다(가짜 용량 또는 불량 영역).");
 
         var scan = ordered.LastOrDefault(e => e.Kind == HistoryKind.Scan);
         if (scan is { ErrorBlocks: > 0 })

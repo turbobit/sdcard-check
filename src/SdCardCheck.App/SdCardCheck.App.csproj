@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SdCardCheck</AssemblyName>
     <RootNamespace>SdCardCheck.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationManifest Condition="'$(Configuration)'=='Release'">app.manifest</ApplicationManifest>
   </PropertyGroup>
 

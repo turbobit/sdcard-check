@@ -1,0 +1,43 @@
+<UserControl x:Class="SdCardCheck.App.Views.SpeedView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="테스트 크기" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox ItemsSource="{Binding TestSizes}" SelectedItem="{Binding TestSize}" DisplayMemberPath="Name"
+                      Width="150" AutomationProperties.Name="테스트 크기"/>
+            <Button Content="속도 측정 시작" Style="{StaticResource Primary}" Command="{Binding StartSpeedCommand}"/>
+            <Button Content="CSV 저장" Command="{Binding ExportCsvCommand}"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,10"
+                   Text="빈 공간에 임시 파일을 만들어 측정하고 끝나면 지웁니다. 카드에 있는 기존 파일은 건드리지 않습니다. 등급은 측정값으로 환산한 추정치입니다."/>
+        <DataGrid ItemsSource="{Binding Drives}" AutomationProperties.Name="속도 측정 결과">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="드라이브" Binding="{Binding Title}" Width="130" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="상태" Binding="{Binding Status}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTemplateColumn Header="진행" Width="90">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Height="8" Margin="8,0"
+                                         Foreground="{StaticResource Accent}" BorderThickness="0" Background="#E6EAF0"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="순차 쓰기 MB/s" Binding="{Binding SeqWrite, StringFormat=0.0}" Width="96" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="쓰기 최저" Binding="{Binding SeqWriteMin, StringFormat=0.0}" Width="72" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="순차 읽기 MB/s" Binding="{Binding SeqRead, StringFormat=0.0}" Width="96" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="랜덤 쓰기 IOPS" Binding="{Binding RandWrite, StringFormat=0}" Width="100" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="랜덤 읽기 IOPS" Binding="{Binding RandRead, StringFormat=0}" Width="100" ElementStyle="{StaticResource Num}"/>
+                <DataGridTextColumn Header="등급" Binding="{Binding Classes}" Width="130" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTemplateColumn Header="" Width="70">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="취소" Command="{Binding CancelCommand}" Padding="8,1" MinHeight="22" Margin="4,0"
+                                    AutomationProperties.Name="이 카드 작업 취소"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

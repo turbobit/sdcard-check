@@ -6,11 +6,13 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SdCardCheck</AssemblyName>
     <RootNamespace>SdCardCheck.App</RootNamespace>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(Configuration)'=='Release'">app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="System.IO" />
     <ProjectReference Include="..\SdCardCheck.Core\SdCardCheck.Core.csproj" />
   </ItemGroup>
 
 </Project>
+

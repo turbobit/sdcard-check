@@ -20,12 +20,12 @@ public sealed class ConfirmDangerWindow : Window
         _expected = drive.Letter.TrimEnd(':');
         Title = action;
         SizeToContent = SizeToContent.Height;
-        Width = 460;
+        Width = 480;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         FontFamily = new FontFamily("Malgun Gothic, Segoe UI");
-        FontSize = 13;
+        FontSize = 15;
 
         var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(new TextBlock

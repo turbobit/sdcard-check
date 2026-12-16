@@ -32,7 +32,9 @@ public sealed class DriveItemViewModel : ObservableObject
 
     public string Letter => _drive.Letter;
     public string Title => $"{_drive.Letter}  {(string.IsNullOrEmpty(_drive.Label) ? "(이름 없음)" : _drive.Label)}";
-    public string Sub => $"{_drive.Model} · {Format.Bytes(_drive.TotalBytes)} · {_drive.FileSystem} · 여유 {Format.Bytes(_drive.FreeBytes)}";
+    // 첫 줄은 장치 이름, 둘째 줄은 용량. 값과 단위("41 GB")가 갈리지 않게 줄바꿈 없는 공백으로 잇는다.
+    public string Sub => $"{_drive.Model}\n{Nb(Format.Bytes(_drive.TotalBytes))} · {_drive.FileSystem} · 여유\u00A0{Nb(Format.Bytes(_drive.FreeBytes))}";
+    private static string Nb(string s) => s.Replace(' ', '\u00A0');
     public double UsedPercent => _drive.TotalBytes <= 0 ? 0 : 100.0 * (_drive.TotalBytes - _drive.FreeBytes) / _drive.TotalBytes;
 
     public bool IsChecked { get => _isChecked; set => Set(ref _isChecked, value); }

@@ -102,6 +102,7 @@ public sealed partial class MainViewModel
         RecoveryStatus = "삭제 파일 찾기: 10개 발견";
         RecoveryProgress = 100;
         RecoverySummary = "지워진 파일 10개 (복구 가능성 높음 8개). 복구할 항목을 체크한 뒤 [선택 항목 저장]을 누르세요.";
+        _resultsKey = CurrentSource()?.Key ?? ""; // 데모 목록도 고른 카드의 결과로 묶는다(저장 버튼 상태가 실제와 같게)
         Log("데모 모드: 가상의 카드와 결과를 표시합니다. 실제 작업은 실행되지 않습니다.");
     }
 }

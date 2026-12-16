@@ -16,7 +16,7 @@ public sealed partial class MainViewModel
 
     public string SelectedInfo => Selected is null
         ? "왼쪽 목록에서 카드를 클릭해 고르세요."
-        : $"{Selected.Title}  —  {Selected.Sub}";
+        : $"{Selected.Title}  —  {Selected.Sub.Replace("\n", " · ")}";
 
     public RelayCommand FormatCommand { get; private set; } = null!;
     public RelayCommand CheckFsCommand { get; private set; } = null!;

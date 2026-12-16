@@ -1,8 +1,8 @@
-﻿<UserControl x:Class="SdCardCheck.App.Views.HealthView"
+<UserControl x:Class="SdCardCheck.App.Views.HealthView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,8">
             <TextBlock Text="검증 크기" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <ComboBox ItemsSource="{Binding VerifySizes}" SelectedItem="{Binding VerifySize}" DisplayMemberPath="Name"
                       Width="230" AutomationProperties.Name="검증 크기"/>
@@ -10,35 +10,38 @@
             <Button Content="읽기 스캔 시작" Command="{Binding StartScanCommand}"
                     ToolTip="카드 전체를 읽기만 하면서 읽기 오류를 찾습니다. 관리자 권한이 필요합니다."/>
         </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,10">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="4,0,4,12">
             SD카드는 SSD와 달리 남은 수명 수치를 알려주지 않습니다. 그래서 오류 검사와 속도 변화로 상태를 판정합니다.<LineBreak/>
             · 용량 검증: 빈 공간에 데이터를 쓰고 다시 읽어 비교합니다. 가짜 용량·불량 영역을 찾습니다. 기존 파일은 그대로 둡니다.<LineBreak/>
             · 읽기 스캔: 카드 전체를 읽기만 합니다. 읽지 못하는 블록과 유난히 느린 구간을 찾습니다.<LineBreak/>
             · 판정: 오류가 있으면 교체, 쓰기 속도가 처음 측정보다 30% 이상 느려지면 주의.
         </TextBlock>
-        <DataGrid ItemsSource="{Binding Drives}" AutomationProperties.Name="건강 진단 결과">
+        <Border Style="{StaticResource TableGroup}"><DataGrid ItemsSource="{Binding Drives}" SelectedItem="{Binding Selected}" AutomationProperties.Name="건강 진단 결과">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="드라이브" Binding="{Binding Title}" Width="150" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTextColumn Header="상태" Binding="{Binding Status}" Width="170" ElementStyle="{StaticResource Cell}"/>
-                <DataGridTemplateColumn Header="진행" Width="90">
+                <DataGridTextColumn Header="드라이브" Binding="{Binding Title}" Width="130" MinWidth="130" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTemplateColumn Header="상태" Width="180" MinWidth="130" SortMemberPath="Status" ClipboardContentBinding="{Binding Status}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Height="8" Margin="8,0"
-                                         Foreground="{StaticResource Accent}" BorderThickness="0" Background="#E6EAF0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource Cell}"/>
+                                <ProgressBar Value="{Binding Progress, Mode=OneWay}" Style="{StaticResource BusyBar}" Margin="6,4,6,0"
+                                             AutomationProperties.Name="작업 진행"/>
+                            </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="속도" Binding="{Binding Speed}" Width="90" ElementStyle="{StaticResource Num}"/>
+
+                <DataGridTextColumn Header="속도" Binding="{Binding Speed}" Width="90" MinWidth="90" ElementStyle="{StaticResource Num}"/>
                 <DataGridTemplateColumn Header="건강" Width="70">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Health}" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Health}" FontWeight="SemiBold" Margin="6,0" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#1B7F3B"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Good}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Health}" Value="주의">
-                                                <Setter Property="Foreground" Value="#B26A00"/>
+                                                <Setter Property="Foreground" Value="{StaticResource Warn}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Health}" Value="교체">
                                                 <Setter Property="Foreground" Value="{StaticResource Danger}"/>
@@ -50,16 +53,16 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="판정 근거" Binding="{Binding HealthDetail}" Width="*" ElementStyle="{StaticResource Cell}"/>
+                <DataGridTextColumn Header="판정 근거" Binding="{Binding HealthDetail}" Width="*" MinWidth="220" ElementStyle="{StaticResource CellWrap}"/>
                 <DataGridTemplateColumn Header="" Width="70">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Button Content="취소" Command="{Binding CancelCommand}" Padding="8,1" MinHeight="22" Margin="4,0"
+                            <Button Content="취소" Command="{Binding CancelCommand}" Style="{StaticResource RowCancel}"
                                     AutomationProperties.Name="이 카드 작업 취소"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
-        </DataGrid>
+        </DataGrid></Border>
     </DockPanel>
 </UserControl>

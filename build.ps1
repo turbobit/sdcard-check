@@ -49,6 +49,8 @@ if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 $exe = Join-Path $publish 'SdCardCheck.exe'
 if (-not (Test-Path $exe)) { throw "Publish did not produce $exe" }
+# MIT license text ships with every binary copy (installer and portable zip).
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $publish 'LICENSE.txt')
 Write-Host ("   {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
 
 $dist = Join-Path $root 'dist'

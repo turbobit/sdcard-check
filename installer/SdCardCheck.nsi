@@ -34,7 +34,7 @@ VIAddVersionKey /LANG=0 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=0 "FileDescription" "${APP_NAME} 설치 프로그램"
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=0 "LegalCopyright" ""
+VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (c) 2026 turbobit (MIT)"
 
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -107,6 +107,7 @@ Section "Uninstall"
   ; 설치한 파일만 지운다(설치 폴더를 통째로 지우지 않는다)
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\portable.txt"
+  Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 

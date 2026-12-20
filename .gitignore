@@ -7,3 +7,11 @@ dist/
 *.img
 TestResults/
 .superpowers/
+
+# 실행 중 생기는 파일 (측정 이력, 파티션 표 백업, 검증·측정 임시 파일)
+data/
+history.json*
+mbr-backup-*.bin
+*.h2w
+sdcheck_*.tmp
+.unslop-anything/wiring.json

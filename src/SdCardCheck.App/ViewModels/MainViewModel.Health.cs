@@ -25,7 +25,8 @@ public sealed partial class MainViewModel
     /// <summary>선택한 카드의 이력(이력 탭).</summary>
     public ObservableCollection<HistoryEntry> HistoryRows { get; } = [];
     public string SelectedVerdict { get => _selectedVerdict; private set => Set(ref _selectedVerdict, value); }
-    public string HistoryLocation => _history.FilePath;
+    // 데모 화면(설명서 스크린샷)에는 이 PC의 경로를 보이지 않는다.
+    public string HistoryLocation => Demo ? "(데모용 임시 파일)" : _history.FilePath;
 
     public RelayCommand StartVerifyCommand { get; private set; } = null!;
     public RelayCommand StartScanCommand { get; private set; } = null!;

@@ -76,6 +76,10 @@ public static class FatDeletedScanner
 
                     if (isDir)
                     {
+                        // 지워진 폴더(또는 지워진 폴더 안의 폴더)는 폴더 항목으로도 내보낸다. 고르면 안의 것까지 함께 복구한다.
+                        if (deleted || !live)
+                            results.Add(new DeletedFile(name, path, 0, Valid(start) ? OffsetOf(start) : -1, Timestamp(e),
+                                Valid(start), IsFolder: true));
                         if (e[0] != (byte)'.') queue.Enqueue((start, childPath, live && !deleted));
                         continue;
                     }

@@ -24,7 +24,10 @@ public sealed class RecoveryItem : ObservableObject
     public string Modified { get; init; } = "";
     public DeletedFile? Deleted { get; init; }
     public CarvedFile? Carved { get; init; }
-    public string SizeText => Format.Bytes(Size);
+    /// <summary>지워진 폴더. 저장하면 안의 파일·하위 폴더까지 함께 저장한다.</summary>
+    public bool IsFolder => Deleted?.IsFolder == true;
+    public int FilesInside { get; init; }
+    public string SizeText => IsFolder ? $"폴더 · 파일 {FilesInside:N0}개" : Format.Bytes(Size);
 }
 
 public sealed partial class MainViewModel
@@ -45,6 +48,7 @@ public sealed partial class MainViewModel
     private CancellationTokenSource? _recoveryCts;
     private IReadOnlyList<FoundPartition> _foundPartitions = [];
     private string _resultsKey = ""; // 목록·찾은 파티션이 어느 원본에서 나왔는지
+    private IReadOnlyList<DeletedFile> _deletedAll = []; // 화면 목록이 잘려도 폴더를 펼칠 때는 전체에서 찾는다
 
     /// <summary>true면 카드 대신 이미지 파일에서 복구한다.</summary>
     public bool UseImage
@@ -124,6 +128,7 @@ public sealed partial class MainViewModel
     private void ClearRecoveryResults()
     {
         RecoveryItems.Clear();
+        _deletedAll = [];
         _foundPartitions = [];
         _resultsKey = "";
         RecoverySummary = "";
@@ -273,17 +278,23 @@ public sealed partial class MainViewModel
                     return list;
                 }
             }, ct);
-            foreach (var f in found.OrderByDescending(f => f.LikelyRecoverable).ThenBy(f => f.Path).Take(50_000))
+            _deletedAll = found;
+            var inside = RecoveryWriter.CountFiles(found);
+            foreach (var f in found.OrderByDescending(f => f.IsFolder).ThenByDescending(f => f.LikelyRecoverable)
+                         .ThenBy(f => f.Path).Take(50_000))
                 RecoveryItems.Add(new RecoveryItem
                 {
-                    Name = f.Name, Folder = f.Path, Size = f.Size, Deleted = f,
-                    Chance = f.LikelyRecoverable ? "높음" : "낮음(덮어쓰였을 수 있음)",
+                    Name = f.IsFolder ? f.Name + "\\" : f.Name, Folder = f.Path, Size = f.Size, Deleted = f,
+                    FilesInside = f.IsFolder ? inside.GetValueOrDefault(f.FullPath) : 0,
+                    Chance = f.IsFolder ? "안의 파일까지 함께 복구" : f.LikelyRecoverable ? "높음" : "낮음(덮어쓰였을 수 있음)",
                     Modified = f.Modified?.ToString("yyyy-MM-dd HH:mm") ?? ""
                 });
-            int good = found.Count(f => f.LikelyRecoverable);
+            int files = found.Count(f => !f.IsFolder), dirs = found.Count - files;
+            int good = found.Count(f => !f.IsFolder && f.LikelyRecoverable);
             RecoverySummary = found.Count == 0
                 ? "지워진 파일 흔적을 찾지 못했습니다. FAT32·exFAT가 아니거나 포맷된 카드라면 [시그니처 검색]을 써 보세요."
-                : $"지워진 파일 {found.Count:N0}개 (복구 가능성 높음 {good:N0}개). 복구할 항목을 체크한 뒤 [선택 항목 저장]을 누르세요.";
+                : $"지워진 파일 {files:N0}개 (복구 가능성 높음 {good:N0}개)" + (dirs > 0 ? $", 지워진 폴더 {dirs:N0}개" : "") +
+                  ". 복구할 항목을 체크한 뒤 [선택 항목 저장]을 누르세요. 폴더를 체크하면 안의 파일·하위 폴더까지 원래 구조대로 다른 드라이브에 저장합니다.";
             return $"{found.Count:N0}개 발견";
         });
     }
@@ -340,6 +351,7 @@ public sealed partial class MainViewModel
     {
         if (CurrentSource() is not { } src || src.Key != _resultsKey) { ClearRecoveryResults(); return; }
         var picked = RecoveryItems.Where(i => i.IsChecked).ToList();
+        var all = _deletedAll;
         var dlg = new OpenFolderDialog { Title = "복구한 파일을 저장할 폴더 (원본 카드가 아닌 다른 드라이브)" };
         if (dlg.ShowDialog() != true) return;
         string outDir = dlg.FolderName;
@@ -354,31 +366,32 @@ public sealed partial class MainViewModel
         }
         await RunRecoveryAsync("파일 저장", src, async (progress, ct) =>
         {
-            int ok = 0, failed = 0;
+            int ok = 0, failed = 0, dirs = 0;
+            var deleted = picked.Where(i => i.Deleted is not null).Select(i => i.Deleted!).ToList();
+            var carved = picked.Where(i => i.Carved is not null).Select(i => i.Carved!).ToList();
             await Task.Run(() =>
             {
                 var (dev, _) = OpenSource(src, false);
                 using (dev)
                 {
-                    for (int i = 0; i < picked.Count; i++)
+                    // 지워진 파일·폴더: 폴더는 안의 것까지 펼쳐 원래 구조대로 저장
+                    var r = RecoveryWriter.SaveSelection(dev, deleted, all, outDir,
+                        (n, total) => progress.Report(new OpProgress($"파일 저장 {n:N0}/{total:N0}", (double)n / total, 0)), ct);
+                    ok += r.Files; dirs += r.Folders; failed += r.Failed;
+                    for (int i = 0; i < carved.Count; i++)
                     {
                         ct.ThrowIfCancellationRequested();
-                        var item = picked[i];
-                        try
-                        {
-                            if (item.Deleted is not null) RecoveryWriter.Save(dev, item.Deleted, outDir);
-                            else RecoveryWriter.Save(dev, item.Carved!, outDir);
-                            ok++;
-                        }
+                        try { RecoveryWriter.Save(dev, carved[i], outDir); ok++; }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !IoErrors.IsDeviceGone(ex))
                         {
                             failed++;
                         }
-                        progress.Report(new OpProgress($"파일 저장 {i + 1}/{picked.Count}", (i + 1.0) / picked.Count, 0));
+                        progress.Report(new OpProgress($"파일 저장 {i + 1}/{carved.Count}", (i + 1.0) / carved.Count, 0));
                     }
                 }
             }, ct);
-            return $"{ok:N0}개 저장" + (failed > 0 ? $", {failed:N0}개 실패" : "") + $" → {outDir}";
+            return $"파일 {ok:N0}개" + (dirs > 0 ? $", 폴더 {dirs:N0}개" : "") + " 저장" +
+                   (failed > 0 ? $", {failed:N0}개 실패" : "") + $" → {outDir}";
         });
     }
 

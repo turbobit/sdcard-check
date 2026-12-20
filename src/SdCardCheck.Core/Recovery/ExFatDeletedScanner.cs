@@ -139,6 +139,12 @@ public static class ExFatDeletedScanner
                 {
                     // 지워진 폴더는 FAT 체인이 지워졌으므로 연속으로 읽는다
                     bool childLive = live && !deleted;
+                    if (!childLive)
+                    {
+                        uint dstamp = BinaryPrimitives.ReadUInt32LittleEndian(dir.AsSpan(primary + 12));
+                        results.Add(new DeletedFile(name, path, 0, Valid(first) ? OffsetOf(first) : -1,
+                            FatDeletedScanner.DosDateTime((int)(dstamp >> 16), (int)(dstamp & 0xFFFF)), Valid(first), IsFolder: true));
+                    }
                     queue.Enqueue((first, childLive && !noFatChain ? 0 : Math.Max(size, clusterSize), childPath, childLive));
                     continue;
                 }

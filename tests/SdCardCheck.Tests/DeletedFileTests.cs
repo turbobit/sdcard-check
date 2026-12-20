@@ -62,9 +62,62 @@ public class FatDeletedScannerTests : IDisposable
 
         var found = Scan();
 
-        Assert.Equal(2, found.Count);
+        Assert.Equal(2, found.Count(f => !f.IsFolder));
         Assert.Contains(found, f => f is { Name: "IMG_0001.JPG", Path: "DCIM" });
         Assert.Contains(found, f => f is { Name: "inside.txt", Path: "지운폴더" });
+    }
+
+    [Fact]
+    public void 지워진_폴더는_폴더_항목으로도_나오고_살아있는_폴더는_나오지_않는다()
+    {
+        _fat.AddDirectory(FatImageBuilder.Root, "DCIM");
+        uint gone = _fat.AddDirectory(FatImageBuilder.Root, "여행", deleted: true);
+        uint sub = _fat.AddDirectory(gone, "제주", deleted: true);
+        _fat.AddFile(sub, "a.jpg", Data(900, 9), deleted: true);
+
+        var folders = Scan().Where(f => f.IsFolder).ToList();
+
+        Assert.Equal(2, folders.Count);
+        Assert.Contains(folders, f => f is { Name: "여행", Path: "", FullPath: "여행" });
+        Assert.Contains(folders, f => f is { Name: "제주", Path: "여행", FullPath: "여행/제주" });
+    }
+
+    [Fact]
+    public void 폴더를_고르면_안의_파일과_하위_폴더까지_구조대로_다른_곳에_저장한다()
+    {
+        var a = Data(900, 10); var b = Data(5000, 11); var keep = Data(300, 12);
+        uint gone = _fat.AddDirectory(FatImageBuilder.Root, "여행", deleted: true);
+        _fat.AddFile(gone, "a.jpg", a, deleted: true);
+        uint sub = _fat.AddDirectory(gone, "제주", deleted: true);
+        _fat.AddFile(sub, "b.mp4", b, deleted: true);
+        _fat.AddDirectory(sub, "빈폴더", deleted: true);
+        _fat.AddFile(FatImageBuilder.Root, "다른것.txt", keep, deleted: true);
+        var all = Scan();
+
+        var folder = all.Single(f => f is { IsFolder: true, Name: "여행" });
+        var r = RecoveryWriter.SaveSelection(_dev, [folder, all.Single(f => f.Name == "a.jpg")], all, _out);
+
+        Assert.Equal(2, r.Files);   // a.jpg를 따로 골라도 한 번만
+        Assert.Equal(3, r.Folders); // 여행, 여행/제주, 여행/제주/빈폴더
+        Assert.Equal(0, r.Failed);
+        Assert.Equal(a, File.ReadAllBytes(Path.Combine(_out, "여행", "a.jpg")));
+        Assert.Equal(b, File.ReadAllBytes(Path.Combine(_out, "여행", "제주", "b.mp4")));
+        Assert.True(Directory.Exists(Path.Combine(_out, "여행", "제주", "빈폴더")));
+        Assert.False(File.Exists(Path.Combine(_out, "다른것.txt")));
+    }
+
+    [Fact]
+    public void 이름이_비슷한_다른_폴더의_파일은_포함하지_않는다()
+    {
+        uint x = _fat.AddDirectory(FatImageBuilder.Root, "사진", deleted: true);
+        _fat.AddFile(x, "1.jpg", Data(600, 13), deleted: true);
+        uint y = _fat.AddDirectory(FatImageBuilder.Root, "사진2", deleted: true);
+        _fat.AddFile(y, "2.jpg", Data(600, 14), deleted: true);
+        var all = Scan();
+
+        var picked = RecoveryWriter.Expand([all.Single(f => f is { IsFolder: true, Name: "사진" })], all);
+
+        Assert.Equal(["1.jpg"], picked.Where(f => !f.IsFolder).Select(f => f.Name));
     }
 
     [Fact]
@@ -128,6 +181,25 @@ public class ExFatDeletedScannerTests : IDisposable
     }
 
     [Fact]
+    public void 지워진_폴더와_그_안의_파일을_찾아_구조대로_저장한다()
+    {
+        var v = new byte[7000];
+        new Random(2).NextBytes(v);
+        uint dir = _ex.AddDirectory("영상 모음", deleted: true);
+        _ex.AddFile("clip.mp4", v, deleted: true, parent: dir);
+        _ex.AddDirectory("살아있음");
+        _dev.ReadOnly = true;
+        var all = ExFatDeletedScanner.Scan(_dev, 0, CancellationToken.None);
+
+        var folder = Assert.Single(all, f => f.IsFolder);
+        Assert.Equal("영상 모음", folder.FullPath);
+        var r = RecoveryWriter.SaveSelection(_dev, [folder], all, _out);
+
+        Assert.Equal((1, 1, 0), (r.Files, r.Folders, r.Failed));
+        Assert.Equal(v, File.ReadAllBytes(Path.Combine(_out, "영상 모음", "clip.mp4")));
+    }
+
+    [Fact]
     public void exFAT가_아니면_빈_결과()
     {
         using var junk = new SparseMemoryDevice(1 << 20);
@@ -167,6 +239,22 @@ public class RecoveryWriterTests : IDisposable
         string saved = RecoveryWriter.Save(dev, f, _out);
         Assert.StartsWith(_out + Path.DirectorySeparatorChar, saved);
         Assert.Equal(Path.Combine(_out, "_", "_", "밖", "x.txt"), saved);
+    }
+
+    [Fact]
+    public void 폴더별로_안에_있던_파일_수를_하위_폴더까지_센다()
+    {
+        var all = new[]
+        {
+            new DeletedFile("여행", "", 0, 0, null, true, IsFolder: true),
+            new DeletedFile("a.jpg", "여행", 1, 0, null, true),
+            new DeletedFile("b.jpg", "여행/제주", 1, 0, null, true),
+            new DeletedFile("c.jpg", "", 1, 0, null, true),
+        };
+        var n = RecoveryWriter.CountFiles(all);
+        Assert.Equal(2, n["여행"]);
+        Assert.Equal(1, n["여행/제주"]);
+        Assert.False(n.ContainsKey(""));
     }
 
     [Fact]

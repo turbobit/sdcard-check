@@ -16,7 +16,7 @@ public sealed class ExFatImageBuilder
 
     private readonly IBlockDevice _dev;
     private readonly long _partOffset;
-    private readonly List<byte> _rootEntries = [];
+    private readonly Dictionary<uint, List<byte>> _dirs = new() { [RootCluster] = [] };
     private uint _nextCluster = 5;
 
     public ExFatImageBuilder(IBlockDevice dev, long partOffset, long partBytes)
@@ -61,8 +61,17 @@ public sealed class ExFatImageBuilder
     public long ClusterOffset(uint cluster) =>
         _partOffset + ClusterHeapOffsetSectors * Sector + (long)(cluster - 2) * ClusterSize;
 
-    /// <summary>루트에 파일을 추가한다. deleted면 디렉터리 항목의 '사용 중' 비트를 끈다(데이터는 남는다).</summary>
-    public void AddFile(string name, byte[] content, bool deleted = false)
+    /// <summary>폴더(클러스터 1개)를 추가하고 그 클러스터 번호를 돌려준다. deleted면 '사용 중' 비트를 끈다.</summary>
+    public uint AddDirectory(string name, bool deleted = false, uint parent = RootCluster)
+    {
+        uint first = _nextCluster++;
+        _dirs[first] = [];
+        AddEntry(parent, name, first, ClusterSize, 0x10, deleted);
+        return first;
+    }
+
+    /// <summary>파일을 추가한다(기본은 루트). deleted면 디렉터리 항목의 '사용 중' 비트를 끈다(데이터는 남는다).</summary>
+    public void AddFile(string name, byte[] content, bool deleted = false, uint parent = RootCluster)
     {
         uint first = _nextCluster;
         int clusters = Math.Max(1, (content.Length + ClusterSize - 1) / ClusterSize);
@@ -70,19 +79,24 @@ public sealed class ExFatImageBuilder
         var data = new byte[clusters * ClusterSize];
         content.CopyTo(data, 0);
         _dev.Write(ClusterOffset(first), data);
+        AddEntry(parent, name, first, content.Length, 0x20, deleted);
+    }
+
+    private void AddEntry(uint parent, string name, uint first, long length, ushort attr, bool deleted)
+    {
 
         int nameEntries = (name.Length + 14) / 15;
         var set = new byte[32 * (2 + nameEntries)];
         set[0] = 0x85;                               // File
         set[1] = (byte)(1 + nameEntries);            // SecondaryCount
-        BinaryPrimitives.WriteUInt16LittleEndian(set.AsSpan(4), 0x20);          // Archive
+        BinaryPrimitives.WriteUInt16LittleEndian(set.AsSpan(4), attr);          // Archive(0x20) 또는 Directory(0x10)
         BinaryPrimitives.WriteUInt32LittleEndian(set.AsSpan(12), DosTime(new DateTime(2026, 12, 1, 10, 30, 0)));
         set[32] = 0xC0;                              // Stream Extension
         set[33] = 0x03;                              // AllocationPossible | NoFatChain (연속 할당)
         set[35] = (byte)name.Length;
-        BinaryPrimitives.WriteUInt64LittleEndian(set.AsSpan(32 + 8), (ulong)content.Length);   // ValidDataLength
+        BinaryPrimitives.WriteUInt64LittleEndian(set.AsSpan(32 + 8), (ulong)length);   // ValidDataLength
         BinaryPrimitives.WriteUInt32LittleEndian(set.AsSpan(32 + 20), first);
-        BinaryPrimitives.WriteUInt64LittleEndian(set.AsSpan(32 + 24), (ulong)content.Length);  // DataLength
+        BinaryPrimitives.WriteUInt64LittleEndian(set.AsSpan(32 + 24), (ulong)length);  // DataLength
         for (int e = 0; e < nameEntries; e++)
         {
             int o = 64 + e * 32;
@@ -92,15 +106,10 @@ public sealed class ExFatImageBuilder
         }
         if (deleted)
             for (int o = 0; o < set.Length; o += 32) set[o] &= 0x7F;
-        _rootEntries.AddRange(set);
-        Flush();
-    }
-
-    private void Flush()
-    {
-        var root = new byte[ClusterSize];
-        _rootEntries.CopyTo(root);
-        _dev.Write(ClusterOffset(RootCluster), root);
+        _dirs[parent].AddRange(set);
+        var dir = new byte[ClusterSize];
+        _dirs[parent].CopyTo(dir);
+        _dev.Write(ClusterOffset(parent), dir);
     }
 
     private static uint DosTime(DateTime t) =>

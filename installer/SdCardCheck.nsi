@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel admin
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.1.0"
 !endif
 !ifndef PUBLISH_DIR
   !define PUBLISH_DIR "..\publish"
